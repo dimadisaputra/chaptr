@@ -4,35 +4,36 @@ import {
   KeyboardAvoidingView,
   Platform,
   ScrollView,
-  Alert,
 } from "react-native";
 import React, { useState } from "react";
 import { Link } from "expo-router";
 import { Input } from "../../components/ui/Input";
 import { Button } from "../../components/ui/Button";
+import { Toast } from "../../components/ui/Toast";
 import { supabase } from "../../lib/supabase";
 
 export default function LoginScreen() {
   const [email, setEmail] = useState("");
   const [password, setPassword] = useState("");
   const [isLoading, setIsLoading] = useState(false);
+  const [error, setError] = useState<string | null>(null);
 
   const handleLogin = async () => {
     if (!email || !password) {
-      Alert.alert("Error", "Please fill in all fields");
+      setError("Please fill in all fields");
       return;
     }
 
     setIsLoading(true);
-    const { error } = await supabase.auth.signInWithPassword({
+    const { error: signInError } = await supabase.auth.signInWithPassword({
       email,
       password,
     });
 
     // On success the root layout redirects off the session change; stay
     // disabled until this screen unmounts.
-    if (error) {
-      Alert.alert("Login Failed", error.message);
+    if (signInError) {
+      setError(signInError.message);
       setIsLoading(false);
     }
   };
@@ -86,6 +87,16 @@ export default function LoginScreen() {
           </Link>
         </View>
       </ScrollView>
+
+      {/* After the ScrollView so it paints on top of it. */}
+      {error && (
+        <Toast
+          message={error}
+          type="error"
+          visible={!!error}
+          onHide={() => setError(null)}
+        />
+      )}
     </KeyboardAvoidingView>
   );
 }
