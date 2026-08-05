@@ -9,24 +9,22 @@ export const useReadingList = (statusFilter?: ReadingStatus | "all") => {
   const [isRefreshing, setIsRefreshing] = useState(false);
   const [error, setError] = useState<string | null>(null);
   const { user } = useStore();
-  const lastRequestRef = useRef<number>(0);
+  const lastRequestRef = useRef(0);
+  const inFlightRef = useRef(false);
+  const hasDataRef = useRef(false);
 
   const fetchReadingList = useCallback(
-    async (silent = false, isFilterChange = false) => {
+    async (silent = false) => {
       if (!user) return;
+      // A focus refresh landing on top of the initial load is just a wasted round trip.
+      if (silent && inFlightRef.current) return;
 
       const requestId = ++lastRequestRef.current;
+      inFlightRef.current = true;
 
-      if (isFilterChange) {
-        if (data.length === 0) {
-          setIsLoading(true);
-        } else {
-          setIsRefreshing(true);
-        }
-      } else if (data.length === 0 && !silent) {
-        setIsLoading(true);
-      } else if (!silent) {
-        setIsRefreshing(true);
+      if (!silent) {
+        if (hasDataRef.current) setIsRefreshing(true);
+        else setIsLoading(true);
       }
 
       try {
@@ -45,14 +43,16 @@ export const useReadingList = (statusFilter?: ReadingStatus | "all") => {
         if (requestId !== lastRequestRef.current) return;
 
         if (err) throw err;
-        setData(list as any);
+        setData((list ?? []) as ReadingListItem[]);
+        hasDataRef.current = (list?.length ?? 0) > 0;
         setError(null);
       } catch (err: any) {
         if (requestId === lastRequestRef.current) {
-          setError(err.message);
+          setError(err.message ?? "Could not load your library");
         }
       } finally {
         if (requestId === lastRequestRef.current) {
+          inFlightRef.current = false;
           setIsLoading(false);
           setIsRefreshing(false);
         }
@@ -62,7 +62,7 @@ export const useReadingList = (statusFilter?: ReadingStatus | "all") => {
   );
 
   useEffect(() => {
-    fetchReadingList(false, true);
+    fetchReadingList();
   }, [fetchReadingList]);
 
   const refresh = useCallback(() => fetchReadingList(false), [fetchReadingList]);

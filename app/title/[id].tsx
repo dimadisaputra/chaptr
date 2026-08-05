@@ -4,10 +4,9 @@ import {
   ScrollView,
   Image,
   ActivityIndicator,
-  Alert,
   TouchableOpacity,
 } from "react-native";
-import React, { useEffect, useState } from "react";
+import React, { useCallback, useEffect, useRef, useState } from "react";
 import { useLocalSearchParams, useRouter, Stack } from "expo-router";
 import { supabase } from "../../lib/supabase";
 import { ReadingListItem, ReadingStatus } from "../../types";
@@ -52,7 +51,7 @@ const DetailSkeleton = () => (
 );
 
 export default function TitleDetailScreen() {
-  const { id } = useLocalSearchParams();
+  const { id } = useLocalSearchParams<{ id: string }>();
   const router = useRouter();
   const [item, setItem] = useState<ReadingListItem | null>(null);
   const [isLoading, setIsLoading] = useState(true);
@@ -69,11 +68,30 @@ export default function TitleDetailScreen() {
   const [sourceUrl, setSourceUrl] = useState("");
   const [notes, setNotes] = useState("");
 
-  useEffect(() => {
-    fetchDetail();
-  }, [id]);
+  // What the server has vs. what the user has typed, so unmounting mid-debounce
+  // flushes the edit instead of dropping it.
+  const savedTextRef = useRef({ sourceUrl: "", notes: "" });
+  const latestTextRef = useRef({ sourceUrl: "", notes: "" });
+  latestTextRef.current = { sourceUrl, notes };
 
-  const fetchDetail = async () => {
+  const updateField = useCallback(
+    async (fields: Record<string, unknown>) => {
+      setIsSaving(true);
+      const { error } = await supabase
+        .from("reading_list")
+        .update(fields)
+        .eq("id", id);
+
+      if (error) {
+        setToast({ message: error.message, type: "error" });
+      }
+      setIsSaving(false);
+      return { error };
+    },
+    [id],
+  );
+
+  const fetchDetail = useCallback(async () => {
     setIsLoading(true);
     const { data, error } = await supabase
       .from("reading_list")
@@ -85,31 +103,23 @@ export default function TitleDetailScreen() {
       setToast({ message: "Could not find this title", type: "error" });
       setTimeout(() => router.back(), 1500);
     } else {
-      setItem(data as any);
-      setStatus(data.status);
-      setChapter(data.last_chapter);
-      setSourceUrl(data.source_url || "");
-      setNotes(data.notes || "");
+      const row = data as ReadingListItem;
+      setItem(row);
+      setStatus(row.status);
+      setChapter(row.last_chapter ?? 0);
+      setSourceUrl(row.source_url ?? "");
+      setNotes(row.notes ?? "");
+      savedTextRef.current = {
+        sourceUrl: row.source_url ?? "",
+        notes: row.notes ?? "",
+      };
     }
     setIsLoading(false);
-  };
+  }, [id, router]);
 
-  const updateField = async (fields: any) => {
-    setIsSaving(true);
-    const { error } = await supabase
-      .from("reading_list")
-      .update({
-        ...fields,
-        updated_at: new Date().toISOString(),
-      })
-      .eq("id", id);
-
-    if (error) {
-      setToast({ message: error.message, type: "error" });
-    }
-    setIsSaving(false);
-    return { error };
-  };
+  useEffect(() => {
+    fetchDetail();
+  }, [fetchDetail]);
 
   const handleStatusChange = async (newStatus: ReadingStatus) => {
     const prevStatus = status;
@@ -124,38 +134,40 @@ export default function TitleDetailScreen() {
     const prevChapter = chapter;
     setChapter(newChapter);
     const { error } = await updateField({ last_chapter: newChapter });
-
     if (error) {
       setChapter(prevChapter);
-    } else if (prevChapter !== newChapter) {
-      await supabase.from("chapter_logs").insert({
-        reading_list_id: id,
-        chapter: newChapter,
-      });
     }
   };
 
+  const saveText = useCallback(async () => {
+    const pending = latestTextRef.current;
+    if (
+      pending.sourceUrl === savedTextRef.current.sourceUrl &&
+      pending.notes === savedTextRef.current.notes
+    ) {
+      return;
+    }
+    savedTextRef.current = pending;
+    await updateField({ source_url: pending.sourceUrl, notes: pending.notes });
+  }, [updateField]);
+
   // Debounced save for text inputs
   useEffect(() => {
-    if (!item || isLoading) return;
-
-    const timer = setTimeout(() => {
-      if (
-        sourceUrl !== (item.source_url || "") ||
-        notes !== (item.notes || "")
-      ) {
-        updateField({ source_url: sourceUrl, notes });
-      }
-    }, 1000);
-
+    if (isLoading) return;
+    const timer = setTimeout(saveText, 1000);
     return () => clearTimeout(timer);
-  }, [sourceUrl, notes]);
+  }, [sourceUrl, notes, isLoading, saveText]);
+
+  // Leaving the screen inside the debounce window must not lose the edit.
+  useEffect(() => () => void saveText(), [saveText]);
 
   const handleDelete = async () => {
     const { error } = await supabase.from("reading_list").delete().eq("id", id);
     if (error) {
       setToast({ message: error.message, type: "error" });
+      setShowDeleteConfirm(false);
     } else {
+      savedTextRef.current = latestTextRef.current; // nothing left to flush
       router.back();
     }
   };
@@ -168,12 +180,7 @@ export default function TitleDetailScreen() {
 
   return (
     <View className="flex-1 bg-background">
-      <Stack.Screen
-        options={{
-          headerShown: false,
-          title: item.title,
-        }}
-      />
+      <Stack.Screen options={{ headerShown: false, title: item.title }} />
 
       {toast && (
         <Toast
@@ -201,16 +208,16 @@ export default function TitleDetailScreen() {
         {/* Header / Cover Area */}
         <View className="relative h-80">
           <Image
-            source={{
-              uri: item.cover_url || "https://via.placeholder.com/300",
-            }}
-            className="w-full h-full opacity-40"
+            source={{ uri: item.cover_url ?? undefined }}
+            className="w-full h-full bg-surface2 opacity-40"
             blurRadius={10}
           />
           <View className="absolute inset-0 bg-black/40" />
 
           <TouchableOpacity
             onPress={() => router.back()}
+            accessibilityRole="button"
+            accessibilityLabel="Go back"
             className="absolute top-12 left-6 bg-black/50 w-10 h-10 rounded-full items-center justify-center"
           >
             <ChevronLeft color="#FFFFFF" size={24} />
@@ -218,9 +225,7 @@ export default function TitleDetailScreen() {
 
           <View className="absolute bottom-6 left-6 right-6 flex-row items-end">
             <Image
-              source={{
-                uri: item.cover_url || "https://via.placeholder.com/150",
-              }}
+              source={{ uri: item.cover_url ?? undefined }}
               className="w-28 h-40 rounded-xl bg-surface2 border-2 border-border"
             />
             <View className="flex-1 ml-4 mb-2">
@@ -262,7 +267,11 @@ export default function TitleDetailScreen() {
                 Source URL
               </Text>
               {sourceUrl.startsWith("http") && (
-                <TouchableOpacity onPress={() => Linking.openURL(sourceUrl)}>
+                <TouchableOpacity
+                  onPress={() => Linking.openURL(sourceUrl)}
+                  accessibilityRole="link"
+                  accessibilityLabel="Open source URL"
+                >
                   <ExternalLink size={16} color="#E94560" />
                 </TouchableOpacity>
               )}
@@ -271,6 +280,8 @@ export default function TitleDetailScreen() {
               value={sourceUrl}
               onChangeText={setSourceUrl}
               placeholder="https://mangadex.org/..."
+              autoCapitalize="none"
+              keyboardType="url"
               className="mb-0"
             />
           </View>
@@ -298,9 +309,9 @@ export default function TitleDetailScreen() {
           )}
 
           <Button
-            title="Remove from Library"
             variant="outline"
             onPress={() => setShowDeleteConfirm(true)}
+            accessibilityLabel="Remove from library"
             className="mb-10"
             style={{ borderColor: "#ef4444" }}
           >

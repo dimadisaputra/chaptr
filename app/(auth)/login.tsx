@@ -7,7 +7,7 @@ import {
   Alert,
 } from "react-native";
 import React, { useState } from "react";
-import { Link, useRouter } from "expo-router";
+import { Link } from "expo-router";
 import { Input } from "../../components/ui/Input";
 import { Button } from "../../components/ui/Button";
 import { supabase } from "../../lib/supabase";
@@ -16,7 +16,6 @@ export default function LoginScreen() {
   const [email, setEmail] = useState("");
   const [password, setPassword] = useState("");
   const [isLoading, setIsLoading] = useState(false);
-  const router = useRouter();
 
   const handleLogin = async () => {
     if (!email || !password) {
@@ -30,11 +29,11 @@ export default function LoginScreen() {
       password,
     });
 
+    // On success the root layout redirects off the session change; stay
+    // disabled until this screen unmounts.
     if (error) {
       Alert.alert("Login Failed", error.message);
       setIsLoading(false);
-    } else {
-      router.replace("/(tabs)");
     }
   };
 

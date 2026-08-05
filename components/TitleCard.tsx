@@ -15,10 +15,12 @@ export const TitleCard = ({ item }: TitleCardProps) => {
     <TouchableOpacity
       activeOpacity={0.8}
       onPress={() => router.push(`/title/${item.id}`)}
+      accessibilityRole="button"
+      accessibilityLabel={`${item.title}, chapter ${item.last_chapter}`}
       className="bg-surface p-3 mb-4 rounded-2xl flex-row overflow-hidden border border-border"
     >
       <Image
-        source={{ uri: item.cover_url || "https://via.placeholder.com/150" }}
+        source={{ uri: item.cover_url ?? undefined }}
         className="w-20 h-28 rounded-xl bg-surface2"
         resizeMode="cover"
       />

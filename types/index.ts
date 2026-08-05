@@ -21,16 +21,8 @@ export interface ReadingListItem extends MangaMetadata {
   user_id: string;
   status: ReadingStatus;
   last_chapter: number;
-  last_volume?: number;
   source_url?: string;
   notes?: string;
   created_at: string;
   updated_at: string;
-}
-
-export interface ChapterLog {
-  id: string;
-  reading_list_id: string;
-  chapter: number;
-  logged_at: string;
 }

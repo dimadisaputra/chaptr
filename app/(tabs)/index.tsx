@@ -53,16 +53,15 @@ export default function HomeScreen() {
   const [activeFilter, setActiveFilter] = useState<ReadingStatus | "all">(
     "all",
   );
-  const { data, isLoading, isRefreshing, refresh, refreshSilent } =
+  const { data, isLoading, isRefreshing, error, refresh, refreshSilent } =
     useReadingList(activeFilter);
 
+  // refreshSilent no-ops while a fetch is already in flight, so this can't
+  // double up with the hook's own load.
   useFocusEffect(
     useCallback(() => {
-      // Avoid calling refreshSilent if we are already loading from a filter change
-      if (!isLoading) {
-        refreshSilent();
-      }
-    }, [activeFilter, isLoading]),
+      refreshSilent();
+    }, [refreshSilent]),
   );
 
   return (
@@ -116,13 +115,19 @@ export default function HomeScreen() {
           }
           ListEmptyComponent={() => (
             <View className="items-center mt-20">
-              <Text className="text-textSecondary text-lg text-center">
-                {activeFilter === "all"
-                  ? "Your library is empty.\nGo to Search to add some titles!"
-                  : `No titles marked as "${
-                      STATUS_FILTERS.find((f) => f.value === activeFilter)
-                        ?.label
-                    }".`}
+              <Text
+                className={`text-lg text-center ${
+                  error ? "text-red-500" : "text-textSecondary"
+                }`}
+              >
+                {error
+                  ? `Could not load your library.\n${error}`
+                  : activeFilter === "all"
+                    ? "Your library is empty.\nGo to Search to add some titles!"
+                    : `No titles marked as "${
+                        STATUS_FILTERS.find((f) => f.value === activeFilter)
+                          ?.label
+                      }".`}
               </Text>
             </View>
           )}

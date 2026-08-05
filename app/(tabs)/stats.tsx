@@ -1,9 +1,19 @@
 import { View, Text, ScrollView, RefreshControl } from "react-native";
-import React, { useEffect, useState } from "react";
+import React, { useCallback, useRef, useState } from "react";
+import { useFocusEffect } from "expo-router";
 import { supabase } from "../../lib/supabase";
 import { useStore } from "../../store/useStore";
 import { ReadingListItem, ReadingFormat } from "../../types";
 import { Skeleton } from "../../components/ui/Skeleton";
+
+const FORMATS: ReadingFormat[] = ["MANGA", "MANHWA", "MANHUA", "NOVEL"];
+
+interface Stats {
+  total: number;
+  statusCounts: Record<string, number>;
+  formatCounts: Partial<Record<ReadingFormat, number>>;
+  totalChapters: number;
+}
 
 const StatsSkeleton = () => (
   <View className="flex-1 bg-background px-6 pt-6">
@@ -42,55 +52,64 @@ const StatsSkeleton = () => (
 );
 
 export default function StatsScreen() {
-  const [stats, setStats] = useState<any>(null);
+  const [stats, setStats] = useState<Stats | null>(null);
   const [isLoading, setIsLoading] = useState(true);
   const [isRefreshing, setIsRefreshing] = useState(false);
+  const [error, setError] = useState<string | null>(null);
   const { user } = useStore();
+  const hasStatsRef = useRef(false);
 
-  const fetchStats = async (silent = false) => {
-    if (!user) return;
-    
-    if (!stats) {
-      setIsLoading(true);
-    } else if (!silent) {
-      setIsRefreshing(true);
-    }
+  const fetchStats = useCallback(
+    async (silent = false) => {
+      if (!user) return;
 
-    const { data: list, error } = await supabase
-      .from("reading_list")
-      .select("*")
-      .eq("user_id", user.id);
+      if (!hasStatsRef.current) {
+        setIsLoading(true);
+      } else if (!silent) {
+        setIsRefreshing(true);
+      }
 
-    if (list) {
-      const statusCounts = list.reduce((acc: any, item: ReadingListItem) => {
-        acc[item.status] = (acc[item.status] || 0) + 1;
-        return acc;
-      }, {});
+      const { data: list, error: err } = await supabase
+        .from("reading_list")
+        .select("status, format, last_chapter")
+        .eq("user_id", user.id);
 
-      const formatCounts = list.reduce((acc: any, item: ReadingListItem) => {
-        acc[item.format] = (acc[item.format] || 0) + 1;
-        return acc;
-      }, {});
+      if (err) {
+        setError(err.message);
+      } else {
+        const rows = (list ?? []) as ReadingListItem[];
+        const statusCounts: Record<string, number> = {};
+        const formatCounts: Partial<Record<ReadingFormat, number>> = {};
+        let totalChapters = 0;
 
-      const totalChapters = list.reduce(
-        (acc: number, item: ReadingListItem) => acc + (item.last_chapter || 0),
-        0,
-      );
+        for (const row of rows) {
+          statusCounts[row.status] = (statusCounts[row.status] || 0) + 1;
+          formatCounts[row.format] = (formatCounts[row.format] || 0) + 1;
+          totalChapters += row.last_chapter || 0;
+        }
 
-      setStats({
-        total: list.length,
-        statusCounts,
-        formatCounts,
-        totalChapters,
-      });
-    }
-    setIsLoading(false);
-    setIsRefreshing(false);
-  };
+        setStats({
+          total: rows.length,
+          statusCounts,
+          formatCounts,
+          totalChapters,
+        });
+        hasStatsRef.current = true;
+        setError(null);
+      }
 
-  useEffect(() => {
-    fetchStats(true);
-  }, [user]);
+      setIsLoading(false);
+      setIsRefreshing(false);
+    },
+    [user?.id],
+  );
+
+  // Library changes on other tabs, so re-read on focus rather than on mount.
+  useFocusEffect(
+    useCallback(() => {
+      fetchStats(true);
+    }, [fetchStats]),
+  );
 
   if (isLoading && !stats) {
     return <StatsSkeleton />;
@@ -108,6 +127,14 @@ export default function StatsScreen() {
         />
       }
     >
+      {error && (
+        <View className="bg-red-600/20 border border-red-600 p-3 rounded-xl mb-6">
+          <Text className="text-red-500 text-sm">
+            Could not load stats. {error}
+          </Text>
+        </View>
+      )}
+
       <View className="mb-8">
         <Text className="text-textSecondary text-sm font-medium mb-1">
           Total Titles
@@ -136,8 +163,8 @@ export default function StatsScreen() {
         <Text className="text-textPrimary text-lg font-bold mb-4">
           Status Breakdown
         </Text>
-        {Object.entries(stats?.statusCounts || {}).map(
-          ([status, count]: [any, any]) => (
+        {Object.entries(stats?.statusCounts ?? {}).map(
+          ([status, count]) => (
             <View key={status} className="flex-row items-center mb-3">
               <View className="w-24">
                 <Text className="text-textSecondary capitalize">
@@ -147,7 +174,7 @@ export default function StatsScreen() {
               <View className="flex-1 h-2 bg-surface2 rounded-full overflow-hidden mx-2">
                 <View
                   className="h-full bg-primary"
-                  style={{ width: `${(count / stats.total) * 100}%` }}
+                  style={{ width: `${(count / (stats?.total || 1)) * 100}%` }}
                 />
               </View>
               <Text className="text-textPrimary font-bold w-6 text-right">
@@ -163,8 +190,8 @@ export default function StatsScreen() {
           Format Breakdown
         </Text>
         <View className="flex-row flex-wrap">
-          {["MANGA", "MANHWA", "MANHUA", "NOVEL"].map((format) => {
-            const count = stats?.formatCounts?.[format] || 0;
+          {FORMATS.map((format) => {
+            const count = stats?.formatCounts?.[format] ?? 0;
             return (
               <View key={format} className="w-1/2 p-2">
                 <View className="bg-surface p-4 rounded-2xl items-center">

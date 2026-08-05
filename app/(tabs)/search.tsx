@@ -48,29 +48,36 @@ export default function SearchScreen() {
   const handleAddTitle = async (item: MangaMetadata) => {
     if (!user) return;
 
-    try {
-      const { error } = await supabase.from("reading_list").insert({
-        user_id: user.id,
-        title: item.title,
-        cover_url: item.cover_url,
-        format: item.format,
-        description: item.description,
-        anilist_id: item.anilist_id,
-        mangadex_id: item.mangadex_id,
-        status: "plan_to_read",
-        last_chapter: 0,
-      });
+    const { error } = await supabase.from("reading_list").insert({
+      user_id: user.id,
+      title: item.title,
+      cover_url: item.cover_url,
+      format: item.format,
+      description: item.description,
+      anilist_id: item.anilist_id,
+      mangadex_id: item.mangadex_id,
+      status: "plan_to_read",
+      last_chapter: 0,
+    });
 
-      if (error) throw error;
-
+    if (error) {
+      // 23505 = unique violation, i.e. it's already in the library.
       setToast({
-        message: `Added "${item.title}" to library`,
+        message:
+          error.code === "23505"
+            ? `"${item.title}" is already in your library`
+            : error.message,
         visible: true,
-        type: "success",
+        type: "error",
       });
-    } catch (error: any) {
-      setToast({ message: error.message, visible: true, type: "error" });
+      return;
     }
+
+    setToast({
+      message: `Added "${item.title}" to library`,
+      visible: true,
+      type: "success",
+    });
   };
 
   return (
