@@ -7,55 +7,21 @@ interface BadgeProps {
   variant?: ReadingFormat | "default";
 }
 
+const VARIANTS: Record<ReadingFormat | "default", { bg: string; text: string }> =
+  {
+    MANGA: { bg: "bg-blue-500/20", text: "text-blue-500" },
+    MANHWA: { bg: "bg-purple-500/20", text: "text-purple-500" },
+    MANHUA: { bg: "bg-amber-500/20", text: "text-amber-500" },
+    NOVEL: { bg: "bg-emerald-500/20", text: "text-emerald-500" },
+    default: { bg: "bg-surface2", text: "text-textSecondary" },
+  };
+
 export const Badge = ({ label, variant = "default" }: BadgeProps) => {
-  const getVariantStyles = () => {
-    switch (variant) {
-      case "MANGA":
-        return "bg-blue-500/20 text-blue-500";
-      case "MANHWA":
-        return "bg-purple-500/20 text-purple-500";
-      case "MANHUA":
-        return "bg-amber-500/20 text-amber-500";
-      case "NOVEL":
-        return "bg-emerald-500/20 text-emerald-500";
-      default:
-        return "bg-surface2 text-textSecondary";
-    }
-  };
-
-  const getTextColor = () => {
-    switch (variant) {
-      case "MANGA":
-        return "text-blue-500";
-      case "MANHWA":
-        return "text-purple-500";
-      case "MANHUA":
-        return "text-amber-500";
-      case "NOVEL":
-        return "text-emerald-500";
-      default:
-        return "text-textSecondary";
-    }
-  };
-
-  const getBgColor = () => {
-    switch (variant) {
-      case "MANGA":
-        return "bg-blue-500/20";
-      case "MANHWA":
-        return "bg-purple-500/20";
-      case "MANHUA":
-        return "bg-amber-500/20";
-      case "NOVEL":
-        return "bg-emerald-500/20";
-      default:
-        return "bg-surface2";
-    }
-  };
+  const { bg, text } = VARIANTS[variant] ?? VARIANTS.default;
 
   return (
-    <View className={`px-2 py-0.5 rounded-md ${getBgColor()}`}>
-      <Text className={`text-[10px] font-bold ${getTextColor()}`}>{label}</Text>
+    <View className={`px-2 py-0.5 rounded-md ${bg}`}>
+      <Text className={`text-[10px] font-bold ${text}`}>{label}</Text>
     </View>
   );
 };

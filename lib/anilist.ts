@@ -56,9 +56,9 @@ export const searchAniList = async (
 
     return data.data.Page.media.map((item: any) => ({
       title: item.title.english || item.title.romaji || item.title.native,
-      cover_url: item.coverImage.large,
+      cover_url: item.coverImage?.large ?? null,
       format: mapAniListFormat(item.format, item.countryOfOrigin),
-      description: item.description?.replace(/<[^>]*>?/gm, ""), // Strip HTML
+      description: item.description?.replace(/<[^>]*>?/gm, "") ?? null, // Strip HTML
       anilist_id: item.id,
       status: item.status,
     }));

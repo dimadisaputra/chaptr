@@ -13,10 +13,12 @@ export const SearchResult = ({ item, onPress }: SearchResultProps) => {
     <TouchableOpacity
       activeOpacity={0.7}
       onPress={() => onPress(item)}
+      accessibilityRole="button"
+      accessibilityLabel={`Add ${item.title} to library`}
       className="flex-row bg-surface p-3 mb-3 rounded-2xl items-center"
     >
       <Image
-        source={{ uri: item.cover_url || "https://via.placeholder.com/150" }}
+        source={{ uri: item.cover_url ?? undefined }}
         className="w-16 h-24 rounded-lg bg-surface2"
         resizeMode="cover"
       />

@@ -2,8 +2,8 @@ import { MangaMetadata, ReadingFormat } from "../types";
 
 const MANGADEX_API_URL = "https://api.mangadex.org";
 
-const mapMangaDexFormat = (tags: any[]): ReadingFormat => {
-  const tagNames = tags.map((t) => t.attributes.name.en.toLowerCase());
+const mapMangaDexFormat = (tags: any[] = []): ReadingFormat => {
+  const tagNames = tags.map((t) => t?.attributes?.name?.en?.toLowerCase());
   if (tagNames.includes("webtoon")) return "MANHWA"; // Most webtoons on MD are manhwa
   // MD doesn't explicitly distinguish as clearly as AniList for manhwa/manhua without country code
   return "MANGA";
@@ -21,7 +21,7 @@ export const searchMangaDex = async (
     if (data.result !== "ok") return [];
 
     return data.data.map((item: any) => {
-      const coverArt = item.relationships.find(
+      const coverArt = item.relationships?.find(
         (r: any) => r.type === "cover_art",
       );
       const fileName = coverArt?.attributes?.fileName;
@@ -35,7 +35,7 @@ export const searchMangaDex = async (
           (Object.values(item.attributes.title)[0] as string),
         cover_url,
         format: mapMangaDexFormat(item.attributes.tags),
-        description: item.attributes.description.en,
+        description: item.attributes.description?.en ?? null,
         mangadex_id: item.id,
         status: item.attributes.status,
       };

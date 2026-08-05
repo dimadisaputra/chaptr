@@ -15,8 +15,7 @@ CREATE TABLE reading_list (
   status          TEXT CHECK (status IN (
                     'reading', 'plan_to_read', 'on_hold', 'completed', 'dropped'
                   )) DEFAULT 'plan_to_read',
-  last_chapter    FLOAT,
-  last_volume     INT,
+  last_chapter    FLOAT NOT NULL DEFAULT 0,
   source_url      TEXT,   -- where the user reads (e.g. mangadex.org/...)
   notes           TEXT,
 
@@ -24,26 +23,30 @@ CREATE TABLE reading_list (
   updated_at      TIMESTAMPTZ DEFAULT now()
 );
 
--- Chapter update history
-CREATE TABLE chapter_logs (
-  id                UUID PRIMARY KEY DEFAULT gen_random_uuid(),
-  reading_list_id   UUID REFERENCES reading_list ON DELETE CASCADE,
-  chapter           FLOAT NOT NULL,
-  logged_at         TIMESTAMPTZ DEFAULT now()
-);
+-- Library screen filters by user and sorts by recency
+CREATE INDEX reading_list_user_idx ON reading_list (user_id, updated_at DESC);
+
+-- One entry per title per user
+CREATE UNIQUE INDEX reading_list_anilist_uniq
+  ON reading_list (user_id, anilist_id) WHERE anilist_id IS NOT NULL;
+CREATE UNIQUE INDEX reading_list_mangadex_uniq
+  ON reading_list (user_id, mangadex_id) WHERE mangadex_id IS NOT NULL;
+
+-- Keep updated_at honest instead of relying on every client call site
+CREATE FUNCTION set_updated_at() RETURNS TRIGGER AS $$
+BEGIN
+  NEW.updated_at = now();
+  RETURN NEW;
+END;
+$$ LANGUAGE plpgsql;
+
+CREATE TRIGGER reading_list_set_updated_at
+  BEFORE UPDATE ON reading_list
+  FOR EACH ROW EXECUTE FUNCTION set_updated_at();
 
 -- RLS Policies
 ALTER TABLE reading_list ENABLE ROW LEVEL SECURITY;
-ALTER TABLE chapter_logs ENABLE ROW LEVEL SECURITY;
 
 -- Users can only see and modify their own data
 CREATE POLICY "Users own their reading list"
   ON reading_list FOR ALL USING (auth.uid() = user_id);
-
-CREATE POLICY "Users own their chapter logs"
-  ON chapter_logs FOR ALL
-  USING (
-    reading_list_id IN (
-      SELECT id FROM reading_list WHERE user_id = auth.uid()
-    )
-  );

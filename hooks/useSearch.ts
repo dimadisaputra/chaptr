@@ -1,4 +1,4 @@
-import { useState, useCallback, useRef } from "react";
+import { useState, useCallback, useEffect, useRef } from "react";
 import debounce from "lodash.debounce";
 import { searchAniList } from "../lib/anilist";
 import { searchMangaDex } from "../lib/mangadex";
@@ -8,10 +8,15 @@ export const useSearch = () => {
   const [results, setResults] = useState<MangaMetadata[]>([]);
   const [isLoading, setIsLoading] = useState(false);
   const [error, setError] = useState<string | null>(null);
+  const lastRequestRef = useRef(0);
 
-  const performSearch = async (query: string) => {
+  const performSearch = useCallback(async (query: string) => {
+    // Bumping the id first also cancels whatever an earlier keystroke started.
+    const requestId = ++lastRequestRef.current;
+
     if (!query.trim()) {
       setResults([]);
+      setIsLoading(false);
       return;
     }
 
@@ -27,19 +32,21 @@ export const useSearch = () => {
         searchResults = await searchMangaDex(query);
       }
 
+      if (requestId !== lastRequestRef.current) return;
       setResults(searchResults);
     } catch (err) {
-      setError("Failed to fetch results");
+      if (requestId === lastRequestRef.current) {
+        setError("Failed to fetch results");
+      }
       console.error(err);
     } finally {
-      setIsLoading(false);
+      if (requestId === lastRequestRef.current) setIsLoading(false);
     }
-  };
+  }, []);
 
-  // Create a debounced search function
-  const debouncedSearch = useRef(
-    debounce((query: string) => performSearch(query), 300),
-  ).current;
+  const debouncedSearch = useRef(debounce(performSearch, 300)).current;
+
+  useEffect(() => () => debouncedSearch.cancel(), [debouncedSearch]);
 
   return {
     results,

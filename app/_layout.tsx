@@ -1,18 +1,14 @@
 import FontAwesome from "@expo/vector-icons/FontAwesome";
-import {
-  DarkTheme,
-  DefaultTheme,
-  ThemeProvider,
-} from "@react-navigation/native";
+import { DarkTheme, ThemeProvider } from "@react-navigation/native";
 import { useFonts } from "expo-font";
 import { Stack, useRouter, useSegments } from "expo-router";
 import * as SplashScreen from "expo-splash-screen";
+import { StatusBar } from "expo-status-bar";
 import { useEffect } from "react";
 import "react-native-reanimated";
 import "../global.css";
 
 import { useAuth } from "../hooks/useAuth";
-import { useColorScheme } from "@/components/useColorScheme";
 
 export {
   // Catch any errors thrown by the Layout component.
@@ -20,7 +16,6 @@ export {
 } from "expo-router";
 
 export const unstable_settings = {
-  // Ensure that reloading on `/modal` keeps a back button present.
   initialRouteName: "(tabs)",
 };
 
@@ -69,31 +64,16 @@ export default function RootLayout() {
   return <RootLayoutNav />;
 }
 
+// The app is dark-only (userInterfaceStyle: "dark" in app.json).
+const theme = {
+  ...DarkTheme,
+  colors: { ...DarkTheme.colors, background: "#0F0F0F", card: "#0F0F0F" },
+};
+
 function RootLayoutNav() {
-  const colorScheme = useColorScheme();
-
-  const customDarkTheme = {
-    ...DarkTheme,
-    colors: {
-      ...DarkTheme.colors,
-      background: "#0F0F0F",
-      card: "#0F0F0F",
-    },
-  };
-
-  const customDefaultTheme = {
-    ...DefaultTheme,
-    colors: {
-      ...DefaultTheme.colors,
-      background: "#0F0F0F",
-      card: "#0F0F0F",
-    },
-  };
-
   return (
-    <ThemeProvider
-      value={colorScheme === "dark" ? customDarkTheme : customDefaultTheme}
-    >
+    <ThemeProvider value={theme}>
+      <StatusBar style="light" />
       <Stack
         screenOptions={{
           contentStyle: { backgroundColor: "#0F0F0F" },
@@ -101,7 +81,6 @@ function RootLayoutNav() {
       >
         <Stack.Screen name="(auth)" options={{ headerShown: false }} />
         <Stack.Screen name="(tabs)" options={{ headerShown: false }} />
-        <Stack.Screen name="modal" options={{ presentation: "modal" }} />
       </Stack>
     </ThemeProvider>
   );
