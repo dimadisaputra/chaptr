@@ -45,12 +45,16 @@ export const Button = ({
     }
   };
 
+  const isDisabled = isLoading || props.disabled;
+
   return (
     <TouchableOpacity
       activeOpacity={0.7}
-      disabled={isLoading}
-      className={`h-12 px-6 rounded-xl flex-row items-center justify-center ${getVariantClass()} ${className}`}
       {...props}
+      disabled={isDisabled}
+      className={`h-12 px-6 rounded-xl flex-row items-center justify-center ${getVariantClass()} ${
+        isDisabled ? "opacity-50" : ""
+      } ${className ?? ""}`}
     >
       {isLoading ? (
         <ActivityIndicator color="white" />

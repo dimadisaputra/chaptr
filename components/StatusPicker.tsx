@@ -7,7 +7,7 @@ interface StatusPickerProps {
   onStatusChange: (status: ReadingStatus) => void;
 }
 
-const STATUSES: { label: string; value: ReadingStatus }[] = [
+export const STATUSES: { label: string; value: ReadingStatus }[] = [
   { label: "Reading", value: "reading" },
   { label: "Plan to Read", value: "plan_to_read" },
   { label: "On Hold", value: "on_hold" },
