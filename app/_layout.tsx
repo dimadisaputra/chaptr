@@ -5,8 +5,11 @@ import { Stack, useRouter, useSegments } from "expo-router";
 import * as SplashScreen from "expo-splash-screen";
 import { StatusBar } from "expo-status-bar";
 import { useEffect } from "react";
+import { LogBox } from "react-native";
 import "react-native-reanimated";
 import "../global.css";
+
+LogBox.ignoreLogs(["Unable to activate keep awake"]);
 
 import { useAuth } from "../hooks/useAuth";
 
@@ -76,11 +79,13 @@ function RootLayoutNav() {
       <StatusBar style="light" />
       <Stack
         screenOptions={{
+          headerShown: false,
           contentStyle: { backgroundColor: "#0F0F0F" },
         }}
       >
         <Stack.Screen name="(auth)" options={{ headerShown: false }} />
         <Stack.Screen name="(tabs)" options={{ headerShown: false }} />
+        <Stack.Screen name="title/[id]" options={{ headerShown: false }} />
       </Stack>
     </ThemeProvider>
   );

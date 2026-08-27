@@ -5,6 +5,7 @@ import { supabase } from "../../lib/supabase";
 import { useStore } from "../../store/useStore";
 import { ReadingListItem, ReadingFormat } from "../../types";
 import { Skeleton } from "../../components/ui/Skeleton";
+import { formatStatus } from "../../lib/utils";
 
 const FORMATS: ReadingFormat[] = ["MANGA", "MANHWA", "MANHUA", "NOVEL"];
 
@@ -118,7 +119,11 @@ export default function StatsScreen() {
   return (
     <ScrollView
       className="flex-1 bg-background"
-      contentContainerClassName="px-6 pt-6"
+      contentContainerStyle={{
+        paddingHorizontal: 24,
+        paddingTop: 8,
+        paddingBottom: 120,
+      }}
       refreshControl={
         <RefreshControl
           refreshing={isRefreshing}
@@ -128,8 +133,8 @@ export default function StatsScreen() {
       }
     >
       {error && (
-        <View className="bg-red-600/20 border border-red-600 p-3 rounded-xl mb-6">
-          <Text className="text-red-500 text-sm">
+        <View className="bg-primary/10 border border-primary/40 p-3 rounded-xl mb-6">
+          <Text className="text-primary text-sm">
             Could not load stats. {error}
           </Text>
         </View>
@@ -166,9 +171,9 @@ export default function StatsScreen() {
         {Object.entries(stats?.statusCounts ?? {}).map(
           ([status, count]) => (
             <View key={status} className="flex-row items-center mb-3">
-              <View className="w-24">
-                <Text className="text-textSecondary capitalize">
-                  {status.replace("_", " ")}
+              <View className="w-28">
+                <Text className="text-textSecondary text-xs font-medium">
+                  {formatStatus(status)}
                 </Text>
               </View>
               <View className="flex-1 h-2 bg-surface2 rounded-full overflow-hidden mx-2">

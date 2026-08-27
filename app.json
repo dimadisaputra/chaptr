@@ -15,7 +15,10 @@
       "backgroundColor": "#0F0F0F"
     },
     "ios": {
-      "supportsTablet": true
+      "supportsTablet": true,
+      "infoPlist": {
+        "NSFaceIDUsageDescription": "Allow Chaptr to use Face ID to unlock your hidden library."
+      }
     },
     "android": {
       "adaptiveIcon": {
@@ -32,7 +35,13 @@
       "favicon": "./assets/images/favicon.png"
     },
     "plugins": [
-      "expo-router"
+      "expo-router",
+      [
+        "expo-local-authentication",
+        {
+          "faceIDPermission": "Allow Chaptr to use Face ID to unlock your hidden library."
+        }
+      ]
     ],
     "experiments": {
       "typedRoutes": true
