@@ -30,7 +30,7 @@ export const Button = ({
       case "outline":
         return "border border-border";
       case "danger":
-        return "bg-red-600";
+        return "bg-primary";
       default:
         return "bg-primary";
     }

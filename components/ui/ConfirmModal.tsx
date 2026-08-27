@@ -5,7 +5,7 @@ import { Button } from "./Button";
 
 const TONES = {
   primary: { color: "#E94560", Icon: HelpCircle },
-  danger: { color: "#ef4444", Icon: AlertTriangle },
+  danger: { color: "#E94560", Icon: AlertTriangle },
   success: { color: "#4CAF50", Icon: CheckCircle },
 };
 

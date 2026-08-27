@@ -2,12 +2,13 @@ import { View, Text, FlatList } from "react-native";
 import React, { useState } from "react";
 import { useSearch } from "../../hooks/useSearch";
 import { SearchResult } from "../../components/SearchResult";
-import { Input } from "../../components/ui/Input";
-import { MangaMetadata } from "../../types";
+import { SearchBar } from "../../components/ui/SearchBar";
+import { MangaMetadata, ReadingStatus } from "../../types";
 import { supabase } from "../../lib/supabase";
 import { useStore } from "../../store/useStore";
 import { Toast } from "../../components/ui/Toast";
 import { Skeleton } from "../../components/ui/Skeleton";
+import { AddTitleModal } from "../../components/AddTitleModal";
 
 const SearchSkeleton = () => (
   <View className="pt-2">
@@ -32,6 +33,7 @@ const SearchSkeleton = () => (
 
 export default function SearchScreen() {
   const [query, setQuery] = useState("");
+  const [pendingTitle, setPendingTitle] = useState<MangaMetadata | null>(null);
   const [toast, setToast] = useState<{
     message: string;
     visible: boolean;
@@ -45,43 +47,47 @@ export default function SearchScreen() {
     search(text);
   };
 
-  const handleAddTitle = async (item: MangaMetadata) => {
-    if (!user) return;
+  const handleItemPress = (item: MangaMetadata) => {
+    setPendingTitle(item);
+  };
+
+  const handleConfirmAdd = async (status: ReadingStatus) => {
+    if (!user || !pendingTitle) return;
 
     const { error } = await supabase.from("reading_list").insert({
       user_id: user.id,
-      title: item.title,
-      cover_url: item.cover_url,
-      format: item.format,
-      description: item.description,
-      anilist_id: item.anilist_id,
-      mangadex_id: item.mangadex_id,
-      status: "plan_to_read",
+      title: pendingTitle.title,
+      cover_url: pendingTitle.cover_url,
+      format: pendingTitle.format,
+      description: pendingTitle.description,
+      anilist_id: pendingTitle.anilist_id,
+      mangadex_id: pendingTitle.mangadex_id,
+      status: status,
       last_chapter: 0,
+      is_hidden: false,
     });
 
     if (error) {
-      // 23505 = unique violation, i.e. it's already in the library.
       setToast({
         message:
           error.code === "23505"
-            ? `"${item.title}" is already in your library`
+            ? `"${pendingTitle.title}" is already in your library`
             : error.message,
         visible: true,
         type: "error",
       });
-      return;
+    } else {
+      setToast({
+        message: `Added "${pendingTitle.title}" to library`,
+        visible: true,
+        type: "success",
+      });
     }
-
-    setToast({
-      message: `Added "${item.title}" to library`,
-      visible: true,
-      type: "success",
-    });
+    setPendingTitle(null);
   };
 
   return (
-    <View className="flex-1 bg-background px-6 pt-4">
+    <View className="flex-1 bg-background px-6 pt-1">
       {toast && (
         <Toast
           message={toast.message}
@@ -90,11 +96,20 @@ export default function SearchScreen() {
           onHide={() => setToast(null)}
         />
       )}
-      <Input
+
+      <AddTitleModal
+        visible={!!pendingTitle}
+        item={pendingTitle}
+        onConfirm={handleConfirmAdd}
+        onCancel={() => setPendingTitle(null)}
+      />
+
+      <SearchBar
         placeholder="Search for manga, manhwa, novels..."
         value={query}
         onChangeText={handleSearch}
-        className="mb-2"
+        onClear={() => handleSearch("")}
+        className="mb-2.5"
       />
 
       {isLoading && (!results || results.length === 0) ? (
@@ -106,7 +121,7 @@ export default function SearchScreen() {
             item.anilist_id?.toString() || item.mangadex_id || index.toString()
           }
           renderItem={({ item }) => (
-            <SearchResult item={item} onPress={handleAddTitle} />
+            <SearchResult item={item} onPress={handleItemPress} />
           )}
           ListEmptyComponent={() =>
             !isLoading && query.length > 0 ? (
@@ -116,7 +131,7 @@ export default function SearchScreen() {
             ) : null
           }
           showsVerticalScrollIndicator={false}
-          contentContainerStyle={{ paddingBottom: 100 }}
+          contentContainerStyle={{ paddingBottom: 120 }}
         />
       )}
     </View>

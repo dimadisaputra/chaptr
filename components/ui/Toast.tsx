@@ -49,7 +49,7 @@ export const Toast = ({
       case "success":
         return "bg-green-600";
       case "error":
-        return "bg-red-600";
+        return "bg-primary";
       default:
         return "bg-primary";
     }

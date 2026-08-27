@@ -23,6 +23,7 @@ export interface ReadingListItem extends MangaMetadata {
   last_chapter: number;
   source_url?: string;
   notes?: string;
+  is_hidden?: boolean;
   created_at: string;
   updated_at: string;
 }
